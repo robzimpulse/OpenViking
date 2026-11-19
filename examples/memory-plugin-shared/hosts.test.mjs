@@ -134,3 +134,17 @@ for (const directory of directories) {
     });
   }
 }
+
+/**
+ * CodeBuddy substitutes ${CODEBUDDY_PLUGIN_ROOT} into the command text before the
+ * shell runs it, so a plugin root with spaces splits the script path unless the
+ * template quotes it (same bug class as volcengine/OpenViking#7761).
+ */
+test("CodeBuddy hook commands quote the plugin root", () => {
+  const { hooks } = JSON.parse(readFileSync(join(HOSTS_DIR, "codebuddy", "hooks.json"), "utf-8"));
+  const commands = Object.values(hooks).flat().flatMap((entry) => entry.hooks).map((hook) => hook.command);
+  assert.ok(commands.length > 0);
+  for (const command of commands) {
+    assert.match(command, /^node "\$\{CODEBUDDY_PLUGIN_ROOT\}\/[^"\s]+\.mjs"( |$)/u, command);
+  }
+});

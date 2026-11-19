@@ -85,3 +85,19 @@ test("hook commands run from plugin roots containing spaces", {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+/** The /ov slash command hands ${CLAUDE_PLUGIN_ROOT} to a shell as well. */
+test("the /ov command quotes ${CLAUDE_PLUGIN_ROOT}", () => {
+  const slash = readFileSync(join(pluginDir, "commands", "ov.md"), "utf-8");
+  const unquoted = slash.match(/(?<!")(?<!\\")\$\{CLAUDE_PLUGIN_ROOT\}[^\s"]*/gu) || [];
+  assert.deepEqual(unquoted, [], "commands/ov.md has unquoted plugin-root paths");
+});
+
+/** The doctor names the #7761 failure instead of reporting a healthy install. */
+test("doctor flags hook commands that leave the plugin root unquoted", async () => {
+  const { unquotedRootHookCommands } = await import("./ov-memory-doctor.mjs");
+  const legacy = { hooks: { Stop: [{ hooks: [{ command: "node ${CLAUDE_PLUGIN_ROOT}/scripts/auto-capture.mjs" }] }] } };
+  assert.deepEqual(unquotedRootHookCommands(legacy), ["node ${CLAUDE_PLUGIN_ROOT}/scripts/auto-capture.mjs"]);
+  assert.deepEqual(unquotedRootHookCommands(readJson(join(pluginDir, "hooks", "hooks.json"))), []);
+  assert.deepEqual(unquotedRootHookCommands(null), []);
+});
